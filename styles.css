@@ -200,19 +200,6 @@ body {
   font-size: 0.88rem;
 }
 
-/* Hidden YouTube Background Player (sized >=200px so browsers/YouTube allow audio playback) */
-.yt-player-wrap {
-  position: fixed;
-  bottom: 0;
-  right: 0;
-  width: 220px;
-  height: 220px;
-  opacity: 0.01;
-  pointer-events: none;
-  z-index: -1;
-  overflow: hidden;
-}
-
 /* Main Content */
 .main-content {
   position: relative;
