@@ -1,31 +1,68 @@
 let ytPlayer = null;
 let ytReady = false;
 let pendingPlay = false;
+let needsUnmuteOnGesture = false;
+
+const VIDEO_ID = 'UUZQuNNUFdU';
+
+function attemptStartPlayback(fromUserGesture) {
+  if (!ytReady || !ytPlayer) {
+    pendingPlay = true;
+    return;
+  }
+
+  try {
+    ytPlayer.unMute();
+    ytPlayer.setVolume(85);
+    ytPlayer.playVideo();
+  } catch (err) {
+    console.warn('YouTube playback error:', err);
+  }
+
+  if (!fromUserGesture) {
+    setTimeout(() => {
+      if (!ytPlayer || typeof ytPlayer.getPlayerState !== 'function') return;
+      const state = ytPlayer.getPlayerState();
+      if (state !== YT.PlayerState.PLAYING && state !== YT.PlayerState.BUFFERING) {
+        ytPlayer.mute();
+        ytPlayer.playVideo();
+        needsUnmuteOnGesture = true;
+      }
+    }, 700);
+  }
+}
 
 function initYouTubePlayer() {
   if (ytPlayer || !window.YT || !window.YT.Player) return;
+
+  const playerVars = {
+    autoplay: 0,
+    controls: 0,
+    disablekb: 1,
+    fs: 0,
+    loop: 1,
+    playlist: VIDEO_ID,
+    playsinline: 1,
+    rel: 0,
+    modestbranding: 1,
+  };
+
+  if (window.location.protocol.startsWith('http')) {
+    playerVars.origin = window.location.origin;
+  }
+
   ytPlayer = new YT.Player('yt-player', {
-    height: '1',
-    width: '1',
-    videoId: 'UUZQuNNUFdU',
-    playerVars: {
-      autoplay: 0,
-      controls: 0,
-      loop: 1,
-      playlist: 'UUZQuNNUFdU',
-      playsinline: 1,
-      rel: 0,
-      modestbranding: 1,
-    },
+    height: '220',
+    width: '220',
+    videoId: VIDEO_ID,
+    playerVars,
     events: {
       onReady: () => {
         ytReady = true;
-        ytPlayer.setVolume(80);
+        ytPlayer.setVolume(85);
         if (pendingPlay) {
-          ytPlayer.seekTo(0, true);
-          ytPlayer.unMute();
-          ytPlayer.playVideo();
           pendingPlay = false;
+          attemptStartPlayback(false);
         }
       },
       onStateChange: (event) => {
@@ -33,6 +70,10 @@ function initYouTubePlayer() {
           ytPlayer.seekTo(0, true);
           ytPlayer.playVideo();
         }
+      },
+      onError: (event) => {
+        console.warn('YouTube Player Error Code:', event.data);
+        window.__ytError = event.data;
       },
     },
   });
@@ -49,16 +90,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
   let inviteOpened = false;
 
-  const playYouTubeMusic = () => {
-    if (ytReady && ytPlayer) {
-      ytPlayer.seekTo(0, true);
+  const unlockAudioOnGesture = () => {
+    if (!inviteOpened || !ytReady || !ytPlayer) return;
+    if (needsUnmuteOnGesture || ytPlayer.isMuted()) {
       ytPlayer.unMute();
-      ytPlayer.setVolume(80);
+      ytPlayer.setVolume(85);
       ytPlayer.playVideo();
-    } else {
-      pendingPlay = true;
+      needsUnmuteOnGesture = false;
+    } else if (
+      typeof ytPlayer.getPlayerState === 'function' &&
+      ytPlayer.getPlayerState() !== YT.PlayerState.PLAYING &&
+      ytPlayer.getPlayerState() !== YT.PlayerState.BUFFERING
+    ) {
+      ytPlayer.playVideo();
     }
   };
+
+  document.addEventListener('pointerdown', unlockAudioOnGesture, { passive: true });
+  document.addEventListener('touchstart', unlockAudioOnGesture, { passive: true });
 
   // Typewriter Helpers
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -171,7 +220,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (inviteOpened) return;
     inviteOpened = true;
     entranceOverlay.classList.add('opened');
-    playYouTubeMusic();
+    attemptStartPlayback(true);
     startHeroTypewriter();
   });
 
